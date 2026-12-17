@@ -209,7 +209,7 @@
     ['Get suggestions', 'The Genie can write a first version of a note. Nothing is saved until you accept it.', T]
   ];
   var SPOTS = {"d":[[13.55,48.08],[16.14,49.11],[19.04,49.51],[22.1,50.3],[25.35,50.66],[28.48,51.65],[32.14,52.15],[35.79,52.95],[39.58,54.0],[43.61,54.72],[47.68,55.97],[52.26,55.97],[56.32,55.22],[60.44,54.3],[64.4,53.04],[68.14,52.2],[71.48,51.5],[74.9,50.74],[77.77,50.45],[81.04,49.39],[83.89,48.69],[86.65,48.07]],"p":[[28.42,47.46],[29.82,48.3],[31.54,48.91],[33.36,49.7],[35.34,50.35],[37.07,51.27],[39.38,52.03],[41.55,52.94],[43.78,53.99],[46.2,54.94],[48.54,56.14],[51.39,56.14],[53.72,55.14],[56.24,54.1],[58.68,52.98],[60.98,52.05],[62.87,51.21],[64.96,50.38],[66.48,49.76],[68.56,48.86],[70.2,48.13],[71.82,47.45]]};
-  var parts = $('parts'), sky = $('sky'), f2 = new Film('v2', 'lights', true), lit = -1, formed = false;
+  var parts = $('parts'), sky = $('sky'), f2 = new Film('v2', 'lights', true), lit = -1, formed = false, since = 0;
   var dots = PARTS.map(function (x, i) {
     var b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.setAttribute('aria-label', x[0] + ', ' + x[2][2]); b.appendChild(document.createElement('i'));
     b.addEventListener('click', function () { light(i); }); b.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') light(i); }); sky.appendChild(b); return b;
@@ -233,10 +233,10 @@
   function form() {
     if (formed || !near(parts, 0)) return; var top = parts.getBoundingClientRect().top, v = f2.el;
     if (f2.state === 2 && !v.classList.contains('ready')) v.classList.add('ready');
-    if (top > innerHeight * .12) return;
+    if (top > innerHeight * .12) return; if (!since) since = performance.now();
     if (paused && f2.state === 2) v.currentTime = f2.end - .02; else if (f2.state === 2 && v.paused && !v.ended) f2.play();
-    /* Without the film the still picture already shows all lights in place. */
-    if (f2.state === 2 ? paused || v.ended || v.currentTime > f2.end - .35 : through(parts) > .3) { formed = true; parts.classList.add('formed'); }
+    /* A film that is late gets 2.5 seconds. Without it the still picture already shows all lights in place. */
+    if (f2.state === 2 ? paused || v.ended || v.currentTime > f2.end - .35 : performance.now() - since > 2500) { formed = true; parts.classList.add('formed'); }
   }
 
   /* ---------- 3. The carousel and the pop-up ---------- */
@@ -334,7 +334,7 @@
     var bg = null; bgs.forEach(function (s) { if (s.getBoundingClientRect().top <= mid) bg = s.dataset.bg; }); if (bg && document.body.dataset.now !== bg) { document.body.dataset.now = bg; document.body.style.backgroundColor = bg; }
     /* A headline plays its letters once, when it can really be seen. */
     wides.forEach(function (h) { if (h.classList.contains('go')) return; var r = h.getBoundingClientRect(); if (r.top > innerHeight * .86 || r.bottom < -900) return; if (h.parentNode === tell && through(flight) < .63 || h.classList.contains('second') && !forget.classList.contains('kept')) return; h.classList.add('go'); });
-    if (near(parts, innerHeight * 2.5)) f2.load(); if (near($('yes'), innerHeight * 2.5)) f3.load();
+    if (near(parts, innerHeight * 5)) f2.load(); if (near($('yes'), innerHeight * 5)) f3.load();
     count();
   }
   var seen = -1;
