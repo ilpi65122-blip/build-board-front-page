@@ -53,64 +53,67 @@
     });
   }
 
-  /* ---------- Films that follow the scroll wheel ---------- */
-  function Film(id, name, phone) {
-    this.el = $(id); this.name = name; this.phone = phone; this.want = 0; this.now = 0; this.state = 0;
-  }
+  /* ---------- Films. They simply play: jumping inside a film is what makes a page stutter. ---------- */
+  function Film(id, name, phone) { this.el = $(id); this.name = name; this.phone = phone; this.state = 0; }
   Film.prototype.load = function () {
     if (this.state) return; this.state = 1;
-    var me = this, v = this.el;
-    var url = 'film/' + this.name + (this.phone && portrait.matches ? '-phone' : '') + (v.canPlayType('video/mp4; codecs="avc1.640028"') ? '.mp4' : '.webm');
-    v.addEventListener('loadeddata', function () { me.state = 2; me.end = v.duration - .03; v.classList.add('ready'); if (me.onready) me.onready(); }, { once: true });
+    var me = this, v = this.el, h264 = v.canPlayType('video/mp4; codecs="avc1.640033"'), tall = this.phone && portrait.matches;
+    var big = !tall && h264 && Math.max(innerWidth, innerHeight * 16 / 9) * (devicePixelRatio || 1) > 2700;
+    var url = 'film/' + this.name + (tall ? '-phone' : big ? '-big' : '') + (h264 ? '.mp4' : '.webm');
+    v.addEventListener('loadeddata', function () { me.state = 2; me.end = v.duration; if (me.onready) me.onready(); }, { once: true });
     /* If the browser refuses the copy in memory, play the file itself; if that fails too, the still picture stays. */
     v.addEventListener('error', function () { if (v.src.indexOf('blob:') === 0) { v.src = url; v.load(); } });
-    /* A film kept in memory can jump to any moment at once. */
     fetch(url).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (b) { v.src = URL.createObjectURL(b); v.load(); }).catch(function () { v.src = url; v.load(); });
   };
-  Film.prototype.tick = function (k) {
-    if (this.state !== 2 || !this.el.paused) return;
-    this.now += (this.want - this.now) * (k || .22);
-    if (Math.abs(this.want - this.now) < .004) this.now = this.want;
-    var t = clamp(this.now, 0, this.end);
-    if (!this.el.seeking && Math.abs(this.el.currentTime - t) > .016) this.el.currentTime = t;
-  };
+  Film.prototype.play = function (at) { if (this.state !== 2) return; if (this.secs) this.el.playbackRate = this.end / this.secs; if (at !== undefined) this.el.currentTime = at; var p = this.el.play(); if (p) p.catch(function () {}); };
 
-  /* ---------- 1. The flight ---------- */
-  var flight = $('flight'), copy = $('copy'), app = $('app'), tell = $('tell'), dusk = $('dusk'), pops = all('.pop'), says = all('#tell li');
-  var f1 = new Film('v1', 'flight', true), INTRO = 72 / 24, intro = true;
-  /* The screen switches on once. If the film is slow to arrive, the page shows the lit screen at once instead. */
-  var late = setTimeout(function () { $('off').classList.add('gone'); intro = false; f1.now = INTRO; }, 1600);
-  f1.onready = function () {
-    clearTimeout(late); $('off').classList.add('gone');
-    if (!intro || through(flight) > .005 || paused) { intro = false; f1.now = INTRO; return; }
-    var p = f1.el.play(); if (p) p.catch(function () { intro = false; });
-  };
-  function endIntro() { if (!intro) return; intro = false; f1.el.pause(); f1.now = f1.el.currentTime; }
+  /* ---------- 1. The flight. The sea is drawn live, see sea.js ---------- */
+  var flight = $('flight'), copy = $('copy'), app = $('app'), tell = $('tell'), dusk = $('dusk'), shade = flight.querySelector('.shade'), pops = all('.pop'), says = all('#tell li');
+  var sea = null, seaOn = false, lit0 = 0, water = 0, then = 0, fp = -1, drawn = '';
+  /* The screen switches on once. If the pictures are slow to arrive, the page shows the lit screen at once instead. */
+  var late = setTimeout(function () { $('off').classList.add('gone'); lit0 = -1e5; }, 1800);
+  function startSea() {
+    var small = innerWidth <= 900;
+    sea = window.Sea && window.Sea($('sea'), small ? 'img/sky-small.webp' : 'img/sky.webp', small ? 'img/tour-small.webp' : 'img/tour.webp', function () {
+      clearTimeout(late); seaOn = true; if (!lit0) lit0 = performance.now() + 250; if (through(flight) > .005 || paused) lit0 = -1e5; $('sea').classList.add('ready');
+    }, function () { clearTimeout(late); $('off').classList.add('gone'); });
+  }
   var mx = 0, my = 0, sx = 0, sy = 0;
   addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; } }, { passive: true });
   function fly(now) {
-    if (!near(flight, 0)) { if (f1.state === 2) endIntro(); return; }
-    var p = through(flight), W = innerWidth, H = flight.firstElementChild.clientHeight, tall = portrait.matches;
-    if (intro && f1.state === 2 && (p > .005 || f1.el.currentTime >= INTRO)) endIntro();
-    /* At rest the sea keeps breathing: the film sways between two moments. */
-    var rest = paused ? INTRO : INTRO - .55 + .55 * Math.cos(now / 1700);
-    var a = span(p, 0, .5);
-    f1.want = p < .004 ? rest : mix(INTRO, 204 / 24, a); if (!intro) f1.tick(p < .004 ? .06 : .25);
+    var dt = Math.min(.1, (now - then) / 1000); then = now;
+    if (!near(flight, 0)) { fp = -1; return; }
+    /* The picture glides after the scroll wheel instead of jumping with each click of it. */
+    var to = through(flight); fp = fp < 0 || paused ? to : fp + (to - fp) * (1 - Math.exp(-dt * 11)); if (Math.abs(to - fp) < 2e-5) fp = to;
+    var p = fp, W = innerWidth, H = flight.firstElementChild.clientHeight, tall = portrait.matches;
     var out = span(p, .03, .16);
-    copy.style.opacity = 1 - out; copy.style.translate = '0 ' + (-out * 90) + 'px'; copy.style.visibility = out === 1 ? 'hidden' : 'visible';
-    /* The film ends with the app exactly as wide as the picture; from there the sharp image takes over. */
-    var fw = tall ? Math.max(W, H * 9 / 16) : Math.max(W, H * 16 / 9), swap = span(p, .485, .53), s = ease(span(p, .53, .66));
+    copy.style.opacity = 1 - out; copy.style.translate = '0 ' + (-out * 90) + 'px'; copy.style.visibility = out === 1 ? 'hidden' : 'visible'; shade.style.opacity = 1 - out;
+    /* The flight ends right in front of the app; from there the same picture goes on as a normal image. It is never blown up past its real size. */
+    var dpr = devicePixelRatio || 1, fw = tall ? Math.max(W, H * 9 / 16) : Math.min(Math.max(W, H * 16 / 9), Math.max(1400, 4300 / dpr)), swap = span(p, .485, .53), s = ease(span(p, .53, .66));
     var small = W <= 900, tw = small ? Math.min(W * .9, 620) : Math.min(W * .56, H * 1.15), cx = small ? 0 : W * .18, cy = small ? -H * (H < 720 ? .3 : .24) : -H * .02;
     var k = mix(1, tw / fw, s);
-    app.style.width = fw + 'px'; app.style.height = fw * 1520 / 2560 + 'px'; app.style.borderRadius = (s > 0 ? 14 / k : 0) + 'px';
+    app.style.width = fw + 'px'; app.style.height = fw * 1520 / 2560 + 'px'; app.style.borderRadius = mix(fw < W ? fw * .012 : 0, 14 / k, Math.min(1, s * 5)) + 'px';
     app.style.visibility = swap > 0 ? 'visible' : 'hidden'; app.style.opacity = swap;
-    sx += (mx - sx) * .08; sy += (my - sy) * .08;
+    var soft = paused ? 0 : 1 - Math.exp(-dt * 5); sx += (mx - sx) * soft; sy += (my - sy) * soft; if (!paused && Math.abs(mx - sx) + Math.abs(my - sy) < .004) { sx = mx; sy = my; }
+    if (seaOn && p < .56) { if (!paused) water += dt; swim(now, span(p, 0, .5), W, H, fw, tall, Math.min(dpr, small ? 2 : 3)); }
     app.style.transform = 'translate(-50%, -50%) translate(' + cx * s + 'px,' + cy * s + 'px) perspective(1800px) rotateY(' + (s * (-9 + sx * 8)) + 'deg) rotateX(' + (s * (3 - sy * 7)) + 'deg) scale(' + k + ')';
     dusk.style.opacity = span(p, .525, .55);
     var r = ease(span(p, .615, .68)); tell.style.visibility = r > .01 ? 'visible' : 'hidden'; tell.style.opacity = r; tell.style.translate = (1 - r) * -60 + 'px 0';
     var n = p > .88 ? 3 : p > .79 ? 2 : p > .7 ? 1 : 0;
     pops.forEach(function (x, i) { x.classList.toggle('in', i < n); x.style.translate = sx * (i + 1) * -22 + 'px ' + sy * (i + 1) * -16 + 'px'; });
     says.forEach(function (x, i) { x.classList.toggle('on', i === n - 1); });
+  }
+
+  /* Where the camera is: low above the water at first, straight in front of the app at the end. */
+  function swim(now, a, W, H, fw, tall, dpr) {
+    var e = a * a * a * (a * (a * 6 - 15) + 10), as = W / H, scr = tall ? [0, .0345, .15] : [.0425, .0345, .135], A = tall ? -.12 : -.2, w = tall ? .118 : .098;
+    var tanV = tall ? Math.max(.9, .506 / as) : as > 1.778 ? Math.max(.889 / as, .42) : .5 * Math.min(1.35, Math.max(1, 1.45 / as));
+    var D = w * H / (2 * tanV * fw), q = 1 - e, sway = Math.sin(water * .5) * .0004 * q;
+    /* Paused and nothing moved: the last picture simply stays. */
+    var key = [W, H, dpr, e, sx, sy, water].join(); if (key === drawn && now - lit0 > 1500) return; drawn = key;
+    sea({ now: now, W: Math.round(W * dpr), H: Math.round(H * dpr), t: water, scr: scr, w: w, A: A, tanV: tanV, on: ease(span(now - lit0, 0, 1300)),
+      cam: [mix(sx * .003, scr[0] + Math.sin(A) * D, e), mix(.012 - sy * .0012, scr[1], e) + sway, mix(0, scr[2] - Math.cos(A) * D, e)],
+      pitch: mix(tall ? -.005 : .035, 0, ease(Math.min(1, e / .8))), yaw: mix(sx * .012, -A, e) });
   }
 
   /* ---------- 2. The chat that forgets ---------- */
@@ -206,7 +209,7 @@
     ['Get suggestions', 'The Genie can write a first version of a note. Nothing is saved until you accept it.', T]
   ];
   var SPOTS = {"d":[[13.55,48.08],[16.14,49.11],[19.04,49.51],[22.1,50.3],[25.35,50.66],[28.48,51.65],[32.14,52.15],[35.79,52.95],[39.58,54.0],[43.61,54.72],[47.68,55.97],[52.26,55.97],[56.32,55.22],[60.44,54.3],[64.4,53.04],[68.14,52.2],[71.48,51.5],[74.9,50.74],[77.77,50.45],[81.04,49.39],[83.89,48.69],[86.65,48.07]],"p":[[28.42,47.46],[29.82,48.3],[31.54,48.91],[33.36,49.7],[35.34,50.35],[37.07,51.27],[39.38,52.03],[41.55,52.94],[43.78,53.99],[46.2,54.94],[48.54,56.14],[51.39,56.14],[53.72,55.14],[56.24,54.1],[58.68,52.98],[60.98,52.05],[62.87,51.21],[64.96,50.38],[66.48,49.76],[68.56,48.86],[70.2,48.13],[71.82,47.45]]};
-  var parts = $('parts'), sky = $('sky'), f2 = new Film('v2', 'lights', true), lit = -1;
+  var parts = $('parts'), sky = $('sky'), f2 = new Film('v2', 'lights', true), lit = -1, formed = false;
   var dots = PARTS.map(function (x, i) {
     var b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.setAttribute('aria-label', x[0] + ', ' + x[2][2]); b.appendChild(document.createElement('i'));
     b.addEventListener('click', function () { light(i); }); b.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') light(i); }); sky.appendChild(b); return b;
@@ -228,8 +231,12 @@
   }
   light(0);
   function form() {
-    if (!near(parts, 0)) return; var p = through(parts);
-    f2.want = span(p, 0, .5) * (f2.end || 5); f2.tick(.2); parts.classList.toggle('formed', p > .5);
+    if (formed || !near(parts, 0)) return; var top = parts.getBoundingClientRect().top, v = f2.el;
+    if (f2.state === 2 && !v.classList.contains('ready')) v.classList.add('ready');
+    if (top > innerHeight * .12) return;
+    if (paused && f2.state === 2) v.currentTime = f2.end - .02; else if (f2.state === 2 && v.paused && !v.ended) f2.play();
+    /* Without the film the still picture already shows all lights in place. */
+    if (f2.state === 2 ? paused || v.ended || v.currentTime > f2.end - .35 : through(parts) > .3) { formed = true; parts.classList.add('formed'); }
   }
 
   /* ---------- 3. The carousel and the pop-up ---------- */
@@ -247,7 +254,7 @@
   SHOTS.forEach(function (s, i) {
     var li = document.createElement('li'), b = document.createElement('button'), im = document.createElement('img');
     b.type = 'button'; b.className = 'shot' + (s[6] ? ' pad' : ''); b.tabIndex = -1; b.setAttribute('aria-label', 'See large: ' + s[3]);
-    im.src = 'img/' + s[0] + '.webp'; im.width = s[1]; im.height = s[2]; im.alt = s[5]; im.draggable = false; im.loading = 'lazy';
+    im.src = 'img/' + s[0] + '.webp'; im.width = s[1]; im.height = s[2]; im.alt = s[5]; im.draggable = false; im.loading = 'lazy'; im.decoding = 'async';
     b.appendChild(im); li.appendChild(b); reel.appendChild(li);
     b.addEventListener('click', function () { if (moved) return; if (i !== cur) go(i); else open(i); });
   });
@@ -293,7 +300,8 @@
   }
 
   /* ---------- 9. Hold to say yes ---------- */
-  var f3 = new Film('v3', 'sunrise', false), hold = $('hold'), press = false, level = 0, done = false, last = 0;
+  var f3 = new Film('v3', 'sunrise', false), hold = $('hold'), press = false, level = 0, done = false, last = 0, glow = 0;
+  f3.secs = 2.4;
   function agreed() {
     done = true; press = false; level = 1; $('yes').classList.add('up'); say($('yes-t'), 'You said yes.', 'Now it counts.');
     $('hold-l').textContent = 'Again'; $('hint').textContent = 'In Build Board, only your yes turns a part green.';
@@ -310,7 +318,10 @@
     if (!done) { level = clamp(level + (press ? dt / 2.4 : -dt / .9), 0, 1); if (level === 1) agreed(); }
     if (!near($('yes'), 0)) return;
     hold.style.setProperty('--h', level.toFixed(3)); $('fill').setAttribute('stroke-dasharray', level * 100 + ' 100');
-    f3.want = level * (f3.end || 2.9); f3.tick(.3);
+    /* Pressed: the film plays on from here. Let go: it fades back to the night picture. */
+    var v = f3.el; if (f3.state !== 2) return;
+    if (press && !done && v.paused) f3.play(level * f3.end); else if (!press && !done && !v.paused) v.pause();
+    glow = clamp(glow + (press || done ? dt * 6 : -dt / .9), 0, 1); v.style.opacity = glow;
   }
 
   /* ---------- Everything that follows the page ---------- */
@@ -337,10 +348,10 @@
     /* Reduced motion: films stay pictures, all scenes lie open. */
     tickets.forEach(function (t) { t.classList.add('in'); }); parts.classList.add('formed'); $('quiet').hidden = true;
     addEventListener('scroll', function () { page(); shimmer(0); }, { passive: true }); page();
-    f3.load(); f3.onready = function () {}; (function slow() { hold.style.setProperty('--h', level); $('fill').setAttribute('stroke-dasharray', level * 100 + ' 100'); f3.want = f3.now = level * (f3.end || 2.9); f3.tick(1); if (press && !done) { level = clamp(level + .02, 0, 1); if (level === 1) agreed(); } else if (!done) level = 0; setTimeout(slow, 50); })();
-  } else { f1.load(); requestAnimationFrame(frame); }
+    f3.load(); (function slow() { hold.style.setProperty('--h', level); $('fill').setAttribute('stroke-dasharray', level * 100 + ' 100'); if (f3.state === 2) { if (done && f3.el.currentTime < f3.end - .1 && !f3.el.seeking) f3.el.currentTime = f3.end - .03; f3.el.style.opacity = done ? 1 : 0; } if (press && !done) { level = clamp(level + .02, 0, 1); if (level === 1) agreed(); } else if (!done) level = 0; setTimeout(slow, 50); })();
+  } else { startSea(); requestAnimationFrame(frame); }
   fit(); go(1, true); turn3d();
-  $('quiet').addEventListener('click', function () { paused = !paused; this.setAttribute('aria-pressed', paused); this.textContent = paused ? 'Play motion' : 'Pause motion'; root.classList.toggle('paused', paused); if (paused) endIntro(); });
+  $('quiet').addEventListener('click', function () { paused = !paused; this.setAttribute('aria-pressed', paused); this.textContent = paused ? 'Play motion' : 'Pause motion'; root.classList.toggle('paused', paused); });
   $('ask').addEventListener('click', function () { $('said').textContent = 'This page is a preview, so nothing was sent. Later, this button will open the contact form.'; });
 
 })();

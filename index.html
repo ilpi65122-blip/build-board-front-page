@@ -40,7 +40,7 @@
 
   <section class="flight" id="flight" data-bg="#1b2a44">
     <div class="pin">
-      <div class="back"><picture><source media="(max-width: 900px) and (orientation: portrait)" srcset="film/flight-phone.webp"><img src="film/flight.webp" alt="The Build Board app on a large screen above a calm evening sea."></picture><picture class="off" id="off"><source media="(max-width: 900px) and (orientation: portrait)" srcset="film/off-phone.webp"><img src="film/off.webp" alt=""></picture><video id="v1" muted playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div>
+      <div class="back"><picture><source media="(max-width: 900px) and (orientation: portrait)" srcset="film/flight-phone.webp"><img src="film/flight.webp" srcset="film/flight.webp 1920w, film/flight-big.webp 3840w" sizes="max(100vw, 178vh)" alt="The Build Board app on a large screen above a calm evening sea."></picture><picture class="off" id="off"><source media="(max-width: 900px) and (orientation: portrait)" srcset="film/off-phone.webp"><img src="film/off.webp" srcset="film/off.webp 1920w, film/off-big.webp 3840w" sizes="max(100vw, 178vh)" alt=""></picture><canvas id="sea" aria-hidden="true"></canvas></div>
       <div class="shade"></div>
       <div class="copy" id="copy">
         <h1 class="wide"><span>Let AI build your app.</span> <span>Keep the decisions.</span></h1>
@@ -51,7 +51,7 @@
         </div>
       </div>
       <div class="dusk" id="dusk"></div>
-      <div class="app" id="app" aria-hidden="true"><img src="img/tour.webp" width="2560" height="1520" alt=""></div>
+      <div class="app" id="app" aria-hidden="true"><img src="img/tour.webp" srcset="img/tour-small.webp 1920w, img/tour.webp 3840w" sizes="(max-width: 900px) 160vw, 100vw" width="2560" height="1520" alt=""></div>
       <div class="tell" id="tell">
         <h2 class="wide"><span>Your whole app,</span> <span>on one screen</span></h2>
         <ol>
@@ -111,7 +111,7 @@
   </section>
 
   <section class="night" id="try" data-bg="#0b1626">
-    <picture class="back"><source media="(max-width: 900px)" srcset="img/night-phone.webp"><img loading="lazy" src="img/night.webp" alt=""></picture>
+    <picture class="back"><source media="(max-width: 900px)" srcset="img/night-phone.webp"><img loading="lazy" decoding="async" src="img/night.webp" srcset="img/night.webp 1920w, img/night-big.webp 3840w" sizes="max(100vw, 178vh)" alt=""></picture>
     <div class="wrap">
       <h2 class="wide"><span>Try it with one idea</span></h2>
       <p class="lead">Follow one idea from your first sentence to finished work. You say yes three times. This is a simulation made for this page: no AI is running.</p>
@@ -149,19 +149,19 @@
       <h2 class="wide"><span>From idea to finished,</span> <span>in six steps</span></h2>
       <p class="lead">The simulation showed the whole way. In the real app, some steps are further along than others. Each ticket tells you how far.</p>
       <ol class="stack" id="stack">
-        <li class="ticket" style="--i:0;--c:#ffb98a"><span class="no" aria-hidden="true">1</span><div class="txt"><h3>Idea</h3><p>You write one sentence about what people should be able to do.</p><p class="mark"><svg aria-hidden="true"><use href="#d-done"/></svg>Works today</p></div><figure><img loading="lazy" src="img/idea.webp" width="960" height="552" alt="The real window for adding an idea, with the text: Show a small picture of each bread."></figure></li>
-        <li class="ticket" style="--i:1;--c:#f59a94"><span class="no" aria-hidden="true">2</span><div class="txt"><h3>Ticket</h3><p>Your idea becomes one small job, with a list that says when it is done. You approve it first.</p><p class="mark"><svg aria-hidden="true"><use href="#d-on"/></svg>Not finished: you still fill it in yourself</p></div><figure class="tall" style="--tilt:2deg"><img loading="lazy" src="img/ticket.webp" width="680" height="1180" alt="A real ticket, Reserve a loaf, with three points that say when the job is done."></figure></li>
-        <li class="ticket" style="--i:2;--c:#b9a9ec"><span class="no" aria-hidden="true">3</span><div class="txt"><h3>Wave</h3><p>A wave is a group of jobs that can run at the same time without getting in each other’s way.</p><p class="mark"><svg aria-hidden="true"><use href="#d-done"/></svg>Works today</p></div><figure><img loading="lazy" src="img/waves.webp" width="1328" height="840" alt="The real waves screen with two waves of two tickets."></figure></li>
-        <li class="ticket" style="--i:3;--c:#86bdea"><span class="no" aria-hidden="true">4</span><div class="txt"><h3>Build</h3><p>One AI writes the test and another one writes the code. You can watch, and stop the work.</p><p class="mark"><svg aria-hidden="true"><use href="#d-wait"/></svg>Built, not yet tried with real AI</p></div><figure style="--tilt:2deg"><img loading="lazy" src="img/builders.webp" width="1336" height="524" alt="The real builders screen. Both builders in this picture are stand-ins: small test programs."></figure></li>
-        <li class="ticket" style="--i:4;--c:#8fd8c6"><span class="no" aria-hidden="true">5</span><div class="txt"><h3>Proposal and review</h3><p>You get the change as a proposal. Another AI reads it and lists the problems it finds.</p><p class="mark"><svg aria-hidden="true"><use href="#d-wait"/></svg>Built, not yet tried with real AI</p></div><figure class="tall"><img loading="lazy" src="img/findings.webp" width="680" height="1180" alt="The real review screen with a problem, a suggestion and a warning. A test program wrote them for this picture."></figure></li>
-        <li class="ticket" style="--i:5;--c:#ffdf9c"><span class="no" aria-hidden="true">6</span><div class="txt"><h3>Sign-off</h3><p>You try it and say yes. While a known problem is open, the board does not accept your yes.</p><p class="mark"><svg aria-hidden="true"><use href="#d-on"/></svg>You can use it, not finished yet</p></div><figure style="--tilt:2deg"><img loading="lazy" src="img/signoff-dialog.webp" width="960" height="362" alt="The real sign-off window for the part Reserve a loaf."></figure></li>
+        <li class="ticket" style="--i:0;--c:#ffb98a"><span class="no" aria-hidden="true">1</span><div class="txt"><h3>Idea</h3><p>You write one sentence about what people should be able to do.</p><p class="mark"><svg aria-hidden="true"><use href="#d-done"/></svg>Works today</p></div><figure><img loading="lazy" decoding="async" src="img/idea.webp" width="960" height="552" alt="The real window for adding an idea, with the text: Show a small picture of each bread."></figure></li>
+        <li class="ticket" style="--i:1;--c:#f59a94"><span class="no" aria-hidden="true">2</span><div class="txt"><h3>Ticket</h3><p>Your idea becomes one small job, with a list that says when it is done. You approve it first.</p><p class="mark"><svg aria-hidden="true"><use href="#d-on"/></svg>Not finished: you still fill it in yourself</p></div><figure class="tall" style="--tilt:2deg"><img loading="lazy" decoding="async" src="img/ticket.webp" width="680" height="1180" alt="A real ticket, Reserve a loaf, with three points that say when the job is done."></figure></li>
+        <li class="ticket" style="--i:2;--c:#b9a9ec"><span class="no" aria-hidden="true">3</span><div class="txt"><h3>Wave</h3><p>A wave is a group of jobs that can run at the same time without getting in each other’s way.</p><p class="mark"><svg aria-hidden="true"><use href="#d-done"/></svg>Works today</p></div><figure><img loading="lazy" decoding="async" src="img/waves.webp" width="1328" height="840" alt="The real waves screen with two waves of two tickets."></figure></li>
+        <li class="ticket" style="--i:3;--c:#86bdea"><span class="no" aria-hidden="true">4</span><div class="txt"><h3>Build</h3><p>One AI writes the test and another one writes the code. You can watch, and stop the work.</p><p class="mark"><svg aria-hidden="true"><use href="#d-wait"/></svg>Built, not yet tried with real AI</p></div><figure style="--tilt:2deg"><img loading="lazy" decoding="async" src="img/builders.webp" width="1336" height="524" alt="The real builders screen. Both builders in this picture are stand-ins: small test programs."></figure></li>
+        <li class="ticket" style="--i:4;--c:#8fd8c6"><span class="no" aria-hidden="true">5</span><div class="txt"><h3>Proposal and review</h3><p>You get the change as a proposal. Another AI reads it and lists the problems it finds.</p><p class="mark"><svg aria-hidden="true"><use href="#d-wait"/></svg>Built, not yet tried with real AI</p></div><figure class="tall"><img loading="lazy" decoding="async" src="img/findings.webp" width="680" height="1180" alt="The real review screen with a problem, a suggestion and a warning. A test program wrote them for this picture."></figure></li>
+        <li class="ticket" style="--i:5;--c:#ffdf9c"><span class="no" aria-hidden="true">6</span><div class="txt"><h3>Sign-off</h3><p>You try it and say yes. While a known problem is open, the board does not accept your yes.</p><p class="mark"><svg aria-hidden="true"><use href="#d-on"/></svg>You can use it, not finished yet</p></div><figure style="--tilt:2deg"><img loading="lazy" decoding="async" src="img/signoff-dialog.webp" width="960" height="362" alt="The real sign-off window for the part Reserve a loaf."></figure></li>
       </ol>
     </div>
   </section>
 
   <section class="parts" id="parts" data-bg="#2a3350">
     <div class="pin">
-      <div class="back"><picture><source media="(max-width: 900px) and (orientation: portrait)" srcset="film/lights-phone.webp"><img loading="lazy" src="film/lights.webp" alt=""></picture><video id="v2" muted playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div>
+      <div class="back"><picture><source media="(max-width: 900px) and (orientation: portrait)" srcset="film/lights-phone.webp"><img loading="lazy" decoding="async" src="film/lights.webp" srcset="film/lights.webp 1920w, film/lights-big.webp 3840w" sizes="max(100vw, 178vh)" alt=""></picture><video id="v2" muted playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div>
       <div class="shade"></div>
       <div class="head2"><h2 class="wide"><span>22 parts. One formation.</span></h2><p class="lead">Each light is one part of Build Board. The green lights are finished. The others still need work or a test.</p></div>
       <div class="sky" id="sky" role="group" aria-label="The 22 parts"></div>
@@ -176,10 +176,10 @@
     <div class="wrap">
       <h2 class="wide"><span>Who is it for?</span></h2>
       <div class="panels" id="panels">
-        <button class="panel" type="button" aria-expanded="true"><img loading="lazy" src="img/who1.webp" alt=""><span><b>You have an app idea</b><em>You do not write code, but you can say clearly what you want. You see in plain words what is finished and what is not.</em></span></button>
-        <button class="panel" type="button" aria-expanded="false"><img loading="lazy" src="img/who2.webp" alt=""><span><b>You run an agency</b><em>Each client gets one board. You can show what is built, what waits for a check, and which problems were set aside.</em></span></button>
-        <button class="panel" type="button" aria-expanded="false"><img loading="lazy" src="img/who3.webp" alt=""><span><b>You test products</b><em>Every remark stays with the part it is about, so nobody has to search for it in old messages.</em></span></button>
-        <button class="panel" type="button" aria-expanded="false"><img loading="lazy" src="img/who4.webp" alt=""><span><b>You teach</b><em>Your students learn to describe software clearly first, and only then let it be built.</em></span></button>
+        <button class="panel" type="button" aria-expanded="true"><img loading="lazy" decoding="async" src="img/who1.webp" alt=""><span><b>You have an app idea</b><em>You do not write code, but you can say clearly what you want. You see in plain words what is finished and what is not.</em></span></button>
+        <button class="panel" type="button" aria-expanded="false"><img loading="lazy" decoding="async" src="img/who2.webp" alt=""><span><b>You run an agency</b><em>Each client gets one board. You can show what is built, what waits for a check, and which problems were set aside.</em></span></button>
+        <button class="panel" type="button" aria-expanded="false"><img loading="lazy" decoding="async" src="img/who3.webp" alt=""><span><b>You test products</b><em>Every remark stays with the part it is about, so nobody has to search for it in old messages.</em></span></button>
+        <button class="panel" type="button" aria-expanded="false"><img loading="lazy" decoding="async" src="img/who4.webp" alt=""><span><b>You teach</b><em>Your students learn to describe software clearly first, and only then let it be built.</em></span></button>
       </div>
     </div>
   </section>
@@ -210,7 +210,7 @@
   </section>
 
   <section class="yes" id="yes" data-bg="#0b1626">
-    <div class="back"><img loading="lazy" src="film/sunrise.webp" alt=""><video id="v3" muted playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div>
+    <div class="back"><img loading="lazy" decoding="async" src="film/sunrise.webp" srcset="film/sunrise.webp 1920w, film/sunrise-big.webp 3840w" sizes="max(100vw, 178vh)" alt=""><video id="v3" muted playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div>
     <div class="shade"></div>
     <div class="wrap">
       <h2 class="wide" id="yes-t"><span>Nothing is built</span> <span>until you say so.</span></h2>
@@ -230,6 +230,7 @@
   <div class="big-text"><div><h3 id="box-t"></h3><p id="box-p"></p></div><div class="row"><button class="round" id="box-prev" type="button" aria-label="Previous screen"><svg aria-hidden="true"><use href="#left"/></svg></button><button class="round" id="box-next" type="button" aria-label="Next screen"><svg aria-hidden="true"><use href="#right"/></svg></button><button class="round" id="box-close" type="button" aria-label="Close"><svg aria-hidden="true"><use href="#close"/></svg></button></div></div>
 </dialog>
 
+<script src="sea.js"></script>
 <script src="app.js"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
