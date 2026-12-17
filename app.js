@@ -16,6 +16,43 @@
   function through(el) { var r = el.getBoundingClientRect(); return clamp(-r.top / Math.max(1, r.height - innerHeight), 0, 1); }
   function near(el, m) { var r = el.getBoundingClientRect(); return r.bottom > -m && r.top < innerHeight + m; }
 
+  /* ---------- Headline letters ---------- */
+  function cut(h) {
+    var lines = all(':scope > span', h), text = lines.map(function (l) { return l.textContent; }).join(' '), n = 0;
+    h.setAttribute('aria-label', text);
+    lines.forEach(function (l) {
+      var words = l.textContent.split(' '); l.textContent = ''; l.setAttribute('aria-hidden', 'true');
+      words.forEach(function (w, i) {
+        if (i) l.appendChild(document.createTextNode(' '));
+        var b = document.createElement('span'); b.className = 'w'; b.style.display = 'inline-block';
+        w.split('').forEach(function (c) { var e = document.createElement('i'); e.textContent = c; e.style.setProperty('--n', n++); b.appendChild(e); });
+        l.appendChild(b);
+      });
+    });
+    h.classList.add('cut');
+  }
+  function say(h, a, b) {
+    h.textContent = ''; [a, b].forEach(function (t, i) { if (i) h.appendChild(document.createTextNode(' ')); var s = document.createElement('span'); s.textContent = t; h.appendChild(s); });
+    h.classList.remove('go'); cut(h); void h.offsetWidth; h.classList.add('go');
+  }
+  var wides = all('.wide'); wides.forEach(cut);
+  /* Near the mouse a letter grows wide and heavy, then springs back. */
+  var warm = [], hx = -1e4, hy = -1e4;
+  addEventListener('pointermove', function (e) { if (e.pointerType !== 'mouse') return; hx = e.clientX; hy = e.clientY; }, { passive: true });
+  function swell() {
+    if (paused) return;
+    wides.forEach(function (h) {
+      if (!h.classList.contains('go')) return;
+      var r = h.getBoundingClientRect(), R = 150, close = hx > r.left - R && hx < r.right + R && hy > r.top - R * .6 && hy < r.bottom + R * .6;
+      if (!close && !h.warm) return; h.warm = false;
+      all('i', h).forEach(function (l) {
+        var b = l.getBoundingClientRect(), d = close ? Math.hypot(b.left + b.width / 2 - hx, (b.top + b.height / 2 - hy) * 1.4) : 1e4, to = d < R ? ease(1 - d / R) : 0;
+        var v = (l.v || 0) + (to - (l.v || 0)) * .16; if (v < .004 && !to) v = 0; if (v === (l.v || 0)) return;
+        l.v = v; if (v) h.warm = true; l.style.fontStretch = v ? 62 + v * 60 + '%' : ''; l.style.fontWeight = v ? Math.round(800 + v * 100) : ''; l.style.color = v > .25 ? 'color-mix(in srgb, currentcolor, var(--glint) ' + Math.round(v * 90) + '%)' : '';
+      });
+    });
+  }
+
   /* ---------- Films that follow the scroll wheel ---------- */
   function Film(id, name, phone) {
     this.el = $(id); this.name = name; this.phone = phone; this.want = 0; this.now = 0; this.state = 0;
@@ -86,6 +123,52 @@
     var s = innerWidth <= 900 ? ease(span(p, .1, .68)) : 0, up = bubbles[3].nextElementSibling.offsetTop - bubbles[0].offsetTop;
     $('chat').style.translate = '0 ' + -up * s + 'px'; $('notes').style.translate = innerWidth <= 900 ? '0 ' + (1 - s) * 400 + 'px' : '';
   }
+
+  /* ---------- Shimmers: lost messages turn to dust, fly to the paper and become notes ---------- */
+  var dust = $('dust'), gl = null, U = {}, spots = null, clock = 0, seenAt = 0;
+  function layout() {
+    var pin = forget.firstElementChild, W = pin.clientWidth, H = pin.clientHeight, small = W <= 900, o = { W: W, H: H, a: [], b: [] };
+    function at(e) { var x = 0, y = 0, n = e; while (n && n !== pin) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; } return [x, y, e.offsetWidth, e.offsetHeight]; }
+    bubbles.forEach(function (e) { o.a.push.apply(o.a, at(e)); }); notes.forEach(function (e) { o.b.push.apply(o.b, at(e)); });
+    o.paper = at($('notes')); o.flock = small ? [W * .5, H * .74, W * .40, H * .13] : [W * .70, H * .25, Math.min(W * .24, 430), H * .16];
+    spots = o; var d = Math.min(devicePixelRatio || 1, 2); dust.width = W * d; dust.height = H * d; o.d = d;
+  }
+  var VS = 'precision highp float;attribute vec4 s;attribute vec4 q;uniform vec2 R;uniform float p,t,d,lift,sink;uniform vec4 A[4],B[4],F,P;uniform vec2 M;varying vec4 c;' +
+    'float S(float a,float b,float x){x=clamp((x-a)/(b-a),0.,1.);return x*x*(3.-2.*x);}' +
+    /* The flock: a tilted ring that breathes, thick on one side, like a swarm of starlings. */
+    'vec2 flock(){float a=s.x*6.2832;a+=.8*sin(a-1.1+t*.05)+t*.09;float w=.10+.26*(.5+.5*sin(a*2.+t*.21));float r=1.+w*(q.x-.5)*2.6+.07*sin(a*3.-t*.5);vec2 e=vec2(cos(a),sin(a))*r;e+=w*vec2(q.y-.5,q.z-.5)*1.5;e=vec2(e.x*.96-e.y*.28,e.y+e.x*.42*sin(t*.11+.8));return F.xy+e*F.zw;}' +
+    'void main(){vec2 f=flock(),x;float al=1.,g=floor(s.y*4.);vec4 a=A[0],b=B[0];if(g>2.5){a=A[3];b=B[3];}else if(g>1.5){a=A[2];b=B[2];}else if(g>.5){a=A[1];b=B[1];}' +
+    'if(s.w<.42){float e=S(.70+.12*q.w,.86+.12*q.w,p);float u=fract(s.z+t*.012)*2.*(P.z+P.w);vec2 o;if(u<P.z)o=vec2(u,0.);else if(u<P.z+P.w)o=vec2(P.z,u-P.z);else if(u<2.*P.z+P.w)o=vec2(2.*P.z+P.w-u,P.w);else o=vec2(0.,2.*(P.z+P.w)-u);vec2 n=o-P.zw*.5;o+=normalize(n+.01)*(q.x*q.y*64.-3.);x=mix(f,P.xy+vec2(0.,sink)+o,e);}' +
+    'else{float T=.11+g*.15+s.z*.07,k=S(0.,1.,(p-T)/.25);vec2 m=a.xy+vec2(0.,lift)+a.zw*vec2(q.x,q.y),e=b.xy+vec2(0.,sink)+b.zw*vec2(q.z,.5+.5*(q.y-.5));vec2 v=f+vec2(q.z-.5,q.w-.5)*60.;x=mix(mix(m,v,k),mix(v,e,k),k);al=S(.0,.06,k)*(1.-S(.93,1.,k));}' +
+    'x+=4.*vec2(sin(t*1.3+s.z*40.),cos(t*1.1+s.x*40.));vec2 z=x-M;float l=length(z);x+=z/(l+1.)*46.*(1.-S(0.,130.,l));' +
+    'float tw=.45+.55*sin(t*(1.2+q.w*2.6)+q.z*40.);gl_Position=vec4(x.x/R.x*2.-1.,1.-x.y/R.y*2.,0.,1.);gl_PointSize=d*(1.7+3.4*pow(q.w,4.)+1.1*tw);' +
+    'vec3 C=q.y>.87?vec3(1.,.70,.47):vec3(.92,.97,1.);c=vec4(C,al*(.28+.72*tw));}';
+  var FS = 'precision mediump float;varying vec4 c;void main(){float r=length(gl_PointCoord-.5);float a=c.a*smoothstep(.5,.22,r);gl_FragColor=vec4(c.rgb*a,a);}';
+  function dustOn() {
+    try {
+      gl = dust.getContext('webgl', { antialias: false }); if (!gl) return;
+      var pr = gl.createProgram(); [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]].forEach(function (x) { var s = gl.createShader(x[0]); gl.shaderSource(s, x[1]); gl.compileShader(s); gl.attachShader(pr, s); });
+      gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { console.warn(gl.getProgramInfoLog(pr)); gl = null; return; } gl.useProgram(pr);
+      ['R', 'p', 't', 'd', 'lift', 'sink', 'A', 'B', 'F', 'P', 'M'].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
+      var N = innerWidth <= 900 ? 7000 : 17000, v = new Float32Array(N * 8); for (var i = 0; i < v.length; i++) v[i] = Math.random(); dust.n = N;
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
+      ['s', 'q'].forEach(function (n, i) { var l = gl.getAttribLocation(pr, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, i * 16); });
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    } catch (e) { gl = null; }
+  }
+  dust.addEventListener('webglcontextlost', function (e) { e.preventDefault(); gl = null; });
+  dust.addEventListener('webglcontextrestored', dustOn);
+  function shimmer(now) {
+    if (!near(forget, 0)) { seenAt = 0; return; } if (!gl || gl.isContextLost()) return;
+    if (!spots) layout(); if (seenAt && !paused) clock += Math.min(.05, (now - seenAt) / 1000); seenAt = now;
+    var o = spots, p = still ? 1 : through(forget), r = dust.getBoundingClientRect(), s = !still && innerWidth <= 900 ? ease(span(p, .1, .68)) : 0;
+    gl.viewport(0, 0, dust.width, dust.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform2f(U.R, o.W, o.H); gl.uniform1f(U.p, p); gl.uniform1f(U.t, clock + 20); gl.uniform1f(U.d, o.d);
+    gl.uniform1f(U.lift, s ? -(bubbles[3].nextElementSibling.offsetTop - bubbles[0].offsetTop) * s : 0); gl.uniform1f(U.sink, !still && innerWidth <= 900 ? (1 - s) * 400 : 0);
+    gl.uniform4fv(U.A, o.a); gl.uniform4fv(U.B, o.b); gl.uniform4fv(U.F, o.flock); gl.uniform4fv(U.P, o.paper); gl.uniform2f(U.M, hx - r.left, hy - r.top);
+    gl.drawArrays(gl.POINTS, 0, dust.n);
+  }
+  dustOn();
 
   /* ---------- 5. Tickets: each one pops its picture, the ones below shrink a little ---------- */
   var tickets = all('.ticket');
@@ -212,10 +295,10 @@
   /* ---------- 9. Hold to say yes ---------- */
   var f3 = new Film('v3', 'sunrise', false), hold = $('hold'), press = false, level = 0, done = false, last = 0;
   function agreed() {
-    done = true; press = false; level = 1; $('yes').classList.add('up'); $('yes-t').innerHTML = '<span>You said yes.</span> <span>Now it counts.</span>';
+    done = true; press = false; level = 1; $('yes').classList.add('up'); say($('yes-t'), 'You said yes.', 'Now it counts.');
     $('hold-l').textContent = 'Again'; $('hint').textContent = 'In Build Board, only your yes turns a part green.';
   }
-  function again() { done = false; level = 0; $('yes').classList.remove('up'); $('yes-t').innerHTML = '<span>Nothing is built</span> <span>until you say so.</span>'; $('hold-l').innerHTML = 'Hold to<br>say yes'; $('hint').textContent = 'Keep the button pressed and watch the sky.'; }
+  function again() { done = false; level = 0; $('yes').classList.remove('up'); say($('yes-t'), 'Nothing is built', 'until you say so.'); $('hold-l').innerHTML = 'Hold to<br>say yes'; $('hint').textContent = 'Keep the button pressed and watch the sky.'; }
   var auto = false;
   hold.addEventListener('pointerdown', function (e) { if (e.button) return; if (done) { again(); } press = true; auto = false; });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { hold.addEventListener(n, function () { if (press && !auto) { press = false; if (!done && level < 1) $('hint').textContent = 'Almost. Keep it pressed a little longer.'; } }); });
@@ -231,29 +314,29 @@
   }
 
   /* ---------- Everything that follows the page ---------- */
-  var links = all('.dock a'), bgs = all('[data-bg]'), wides = all('.wide'), ring = $('ring');
+  var links = all('.dock a'), bgs = all('[data-bg]'), ring = $('ring');
   function page() {
     ring.setAttribute('stroke-dasharray', clamp(scrollY / Math.max(1, root.scrollHeight - innerHeight), 0, 1) * 100 + ' 100');
     var on = null, mid = innerHeight * .5;
     links.forEach(function (a) { var r = $(a.hash.slice(1)).getBoundingClientRect(); if (r.top <= mid && r.bottom > mid) on = a; });
     links.forEach(function (a) { if (a === on && !a.classList.contains('go')) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
     var bg = null; bgs.forEach(function (s) { if (s.getBoundingClientRect().top <= mid) bg = s.dataset.bg; }); if (bg && document.body.dataset.now !== bg) { document.body.dataset.now = bg; document.body.style.backgroundColor = bg; }
-    /* Headlines open up from narrow to wide letters while they come in. */
-    if (!still) wides.forEach(function (h) { var r = h.getBoundingClientRect(); if (r.top < innerHeight * 1.2 && r.bottom > -50) h.style.fontStretch = mix(75, 118, ease(1 - span(r.top, innerHeight * .34, innerHeight * .98))).toFixed(1) + '%'; });
+    /* A headline plays its letters once, when it can really be seen. */
+    wides.forEach(function (h) { if (h.classList.contains('go')) return; var r = h.getBoundingClientRect(); if (r.top > innerHeight * .86 || r.bottom < -900) return; if (h.parentNode === tell && through(flight) < .63 || h.classList.contains('second') && !forget.classList.contains('kept')) return; h.classList.add('go'); });
     if (near(parts, innerHeight * 2.5)) f2.load(); if (near($('yes'), innerHeight * 2.5)) f3.load();
     count();
   }
   var seen = -1;
   function frame(now) {
-    if (scrollY !== seen) { seen = scrollY; page(); lose(); pile(); }
-    fly(now); form(); dawn(now); requestAnimationFrame(frame);
+    if (scrollY !== seen) { seen = scrollY; lose(); page(); pile(); }
+    fly(now); swell(); shimmer(now); form(); dawn(now); requestAnimationFrame(frame);
   }
-  function fit() { place(); turn3d(); seen = -1; }
+  function fit() { place(); turn3d(); seen = -1; spots = null; if (still) requestAnimationFrame(shimmer); }
   addEventListener('resize', fit);
   if (still) {
     /* Reduced motion: films stay pictures, all scenes lie open. */
     tickets.forEach(function (t) { t.classList.add('in'); }); parts.classList.add('formed'); $('quiet').hidden = true;
-    addEventListener('scroll', page, { passive: true }); page();
+    addEventListener('scroll', function () { page(); shimmer(0); }, { passive: true }); page();
     f3.load(); f3.onready = function () {}; (function slow() { hold.style.setProperty('--h', level); $('fill').setAttribute('stroke-dasharray', level * 100 + ' 100'); f3.want = f3.now = level * (f3.end || 2.9); f3.tick(1); if (press && !done) { level = clamp(level + .02, 0, 1); if (level === 1) agreed(); } else if (!done) level = 0; setTimeout(slow, 50); })();
   } else { f1.load(); requestAnimationFrame(frame); }
   fit(); go(1, true); turn3d();

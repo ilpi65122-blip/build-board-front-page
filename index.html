@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>Build Board: let AI build, keep the decisions</title>
-<meta name="claude:search" content="The front page of Build Board, a control room for building software with AI. Scrolling flies the visitor over an evening sea into the real app. Then a chat forgets while notes stay, real screens turn in a 3D carousel and pop up, a simulated machine runs one idea, six tickets stack up, 22 clickable lights show which parts are finished, and holding a button brings the sunrise.">
+<meta name="claude:search" content="The front page of Build Board, a control room for building software with AI. Scrolling flies the visitor over an evening sea into the real app. Then a chat bursts into shimmering dust that turns into written notes, real screens turn in a 3D carousel and pop up, a simulated machine runs one idea, six tickets stack up, 22 clickable lights show which parts are finished, and holding a button brings the sunrise.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mona+Sans:wdth,wght@75..125,200..900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,100..900&family=Mona+Sans:wdth,wght@75..125,200..900&display=swap">
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
@@ -43,7 +43,7 @@
       <div class="back"><picture><source media="(max-width: 900px) and (orientation: portrait)" srcset="film/flight-phone.webp"><img src="film/flight.webp" alt="The Build Board app on a large screen above a calm evening sea."></picture><picture class="off" id="off"><source media="(max-width: 900px) and (orientation: portrait)" srcset="film/off-phone.webp"><img src="film/off.webp" alt=""></picture><video id="v1" muted playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div>
       <div class="shade"></div>
       <div class="copy" id="copy">
-        <h1><span><b>Let AI build your app.</b></span> <span><b>Keep the decisions.</b></span></h1>
+        <h1 class="wide"><span>Let AI build your app.</span> <span>Keep the decisions.</span></h1>
         <div class="low" style="display:grid;gap:20px">
           <p class="lead">You say what you want, one small step at a time. AI tools do the building. Build Board shows you on one screen what is planned, what is being built, and what you have checked yourself.</p>
           <div class="row"><a class="btn main" href="#try">Try it with one idea</a><a class="btn line" href="#demo">Ask for a demo</a></div>
@@ -53,7 +53,7 @@
       <div class="dusk" id="dusk"></div>
       <div class="app" id="app" aria-hidden="true"><img src="img/tour.webp" width="2560" height="1520" alt=""></div>
       <div class="tell" id="tell">
-        <h2>Your whole app, on one screen</h2>
+        <h2 class="wide"><span>Your whole app,</span> <span>on one screen</span></h2>
         <ol>
           <li><h3>See what is really finished</h3><p>Every part has a mark, from “not built” to “built”.</p></li>
           <li><h3>See what comes next</h3><p>Jobs are sorted into waves. A job that waits says why.</p></li>
@@ -70,9 +70,10 @@
 
   <section class="forget" id="forget" data-bg="#0b1626">
     <div class="pin">
+      <canvas id="dust" aria-hidden="true"></canvas>
       <div class="swap">
-        <h2 class="first"><span>AI works fast.</span> <span>But it forgets.</span></h2>
-        <h2 class="second"><span>Build Board</span> <span>writes it down.</span></h2>
+        <h2 class="first wide"><span>AI works fast.</span> <span>But it forgets.</span></h2>
+        <h2 class="second wide"><span>Build Board</span> <span>writes it down.</span></h2>
       </div>
       <div class="duo">
         <div class="chat" id="chat">
@@ -82,7 +83,7 @@
           <p class="ai fade">Done! Everything works.</p>
           <p class="me">Good morning. Can we go on with the app?</p>
           <p class="ai lost">Sure! What app are we building?</p>
-          <p class="small" style="background:none;padding:0">An invented example.</p>
+          <p class="small" style="background:rgba(11,22,38,.72);padding:4px 12px">An invented example.</p>
         </div>
         <div class="notes" id="notes">
           <h3>Notes in your own project folder</h3>
@@ -196,7 +197,7 @@
         </div>
       </div>
       <div class="faq">
-        <h2><span>Good questions,</span> <span>straight answers</span></h2>
+        <h2 class="wide"><span>Good questions,</span> <span>straight answers</span></h2>
         <div>
           <details open><summary>Do I need to know how to code?<i aria-hidden="true"></i></summary><p>No. You need to say clearly what you want, and try the result yourself. Build Board uses plain words for the plan, the jobs and the problems.</p></details>
           <details><summary>Can I use it online with my team?<i aria-hidden="true"></i></summary><p>Not today. It runs on your own computer, for one person. There is no online version and there are no accounts.</p></details>
@@ -212,7 +213,7 @@
     <div class="back"><img loading="lazy" src="film/sunrise.webp" alt=""><video id="v3" muted playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div>
     <div class="shade"></div>
     <div class="wrap">
-      <h2 id="yes-t"><span>Nothing is built</span> <span>until you say so.</span></h2>
+      <h2 class="wide" id="yes-t"><span>Nothing is built</span> <span>until you say so.</span></h2>
       <button class="hold" id="hold" type="button"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48.5"/><circle class="fill" id="fill" cx="50" cy="50" r="48.5" pathLength="100" stroke-dasharray="0 100"/></svg><span id="hold-l">Hold to<br>say yes</span></button>
       <p class="hint" id="hint" role="status">Keep the button pressed and watch the sky.</p>
       <div class="ask glasspane" id="demo">
