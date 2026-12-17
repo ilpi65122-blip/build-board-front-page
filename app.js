@@ -1,0 +1,397 @@
+/* Build Board front page. Order: helpers, films, scroll scenes, carousel, 22 lights, panels, hold to say yes, simulation. */
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var all = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var root = document.documentElement;
+  var calm = matchMedia('(prefers-reduced-motion: reduce)');
+  var portrait = matchMedia('(max-width: 900px) and (orientation: portrait)');
+  var still = root.classList.contains('calm'), paused = false;
+  calm.addEventListener('change', function () { location.reload(); });
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function span(x, a, b) { return clamp((x - a) / (b - a), 0, 1); }
+  function ease(x) { return x * x * (3 - 2 * x); }
+  function mix(a, b, t) { return a + (b - a) * t; }
+  /* How far a tall section has been scrolled through: 0 when it fills the window, 1 when it starts to leave. */
+  function through(el) { var r = el.getBoundingClientRect(); return clamp(-r.top / Math.max(1, r.height - innerHeight), 0, 1); }
+  function near(el, m) { var r = el.getBoundingClientRect(); return r.bottom > -m && r.top < innerHeight + m; }
+
+  /* ---------- Films that follow the scroll wheel ---------- */
+  function Film(id, name, phone) {
+    this.el = $(id); this.name = name; this.phone = phone; this.want = 0; this.now = 0; this.state = 0;
+  }
+  Film.prototype.load = function () {
+    if (this.state) return; this.state = 1;
+    var me = this, v = this.el;
+    var url = 'film/' + this.name + (this.phone && portrait.matches ? '-phone' : '') + (v.canPlayType('video/mp4; codecs="avc1.640028"') ? '.mp4' : '.webm');
+    v.addEventListener('loadeddata', function () { me.state = 2; me.end = v.duration - .03; v.classList.add('ready'); if (me.onready) me.onready(); }, { once: true });
+    /* If the browser refuses the copy in memory, play the file itself; if that fails too, the still picture stays. */
+    v.addEventListener('error', function () { if (v.src.indexOf('blob:') === 0) { v.src = url; v.load(); } });
+    /* A film kept in memory can jump to any moment at once. */
+    fetch(url).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (b) { v.src = URL.createObjectURL(b); v.load(); }).catch(function () { v.src = url; v.load(); });
+  };
+  Film.prototype.tick = function (k) {
+    if (this.state !== 2 || !this.el.paused) return;
+    this.now += (this.want - this.now) * (k || .22);
+    if (Math.abs(this.want - this.now) < .004) this.now = this.want;
+    var t = clamp(this.now, 0, this.end);
+    if (!this.el.seeking && Math.abs(this.el.currentTime - t) > .016) this.el.currentTime = t;
+  };
+
+  /* ---------- 1. The flight ---------- */
+  var flight = $('flight'), copy = $('copy'), app = $('app'), tell = $('tell'), dusk = $('dusk'), pops = all('.pop'), says = all('#tell li');
+  var f1 = new Film('v1', 'flight', true), INTRO = 72 / 24, intro = true;
+  /* The screen switches on once. If the film is slow to arrive, the page shows the lit screen at once instead. */
+  var late = setTimeout(function () { $('off').classList.add('gone'); intro = false; f1.now = INTRO; }, 1600);
+  f1.onready = function () {
+    clearTimeout(late); $('off').classList.add('gone');
+    if (!intro || through(flight) > .005 || paused) { intro = false; f1.now = INTRO; return; }
+    var p = f1.el.play(); if (p) p.catch(function () { intro = false; });
+  };
+  function endIntro() { if (!intro) return; intro = false; f1.el.pause(); f1.now = f1.el.currentTime; }
+  var mx = 0, my = 0, sx = 0, sy = 0;
+  addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; } }, { passive: true });
+  function fly(now) {
+    if (!near(flight, 0)) { if (f1.state === 2) endIntro(); return; }
+    var p = through(flight), W = innerWidth, H = flight.firstElementChild.clientHeight, tall = portrait.matches;
+    if (intro && f1.state === 2 && (p > .005 || f1.el.currentTime >= INTRO)) endIntro();
+    /* At rest the sea keeps breathing: the film sways between two moments. */
+    var rest = paused ? INTRO : INTRO - .55 + .55 * Math.cos(now / 1700);
+    var a = span(p, 0, .5);
+    f1.want = p < .004 ? rest : mix(INTRO, 204 / 24, a); if (!intro) f1.tick(p < .004 ? .06 : .25);
+    var out = span(p, .03, .16);
+    copy.style.opacity = 1 - out; copy.style.translate = '0 ' + (-out * 90) + 'px'; copy.style.visibility = out === 1 ? 'hidden' : 'visible';
+    /* The film ends with the app exactly as wide as the picture; from there the sharp image takes over. */
+    var fw = tall ? Math.max(W, H * 9 / 16) : Math.max(W, H * 16 / 9), swap = span(p, .485, .53), s = ease(span(p, .53, .66));
+    var small = W <= 900, tw = small ? Math.min(W * .9, 620) : Math.min(W * .56, H * 1.15), cx = small ? 0 : W * .18, cy = small ? -H * (H < 720 ? .3 : .24) : -H * .02;
+    var k = mix(1, tw / fw, s);
+    app.style.width = fw + 'px'; app.style.height = fw * 1520 / 2560 + 'px'; app.style.borderRadius = (s > 0 ? 14 / k : 0) + 'px';
+    app.style.visibility = swap > 0 ? 'visible' : 'hidden'; app.style.opacity = swap;
+    sx += (mx - sx) * .08; sy += (my - sy) * .08;
+    app.style.transform = 'translate(-50%, -50%) translate(' + cx * s + 'px,' + cy * s + 'px) perspective(1800px) rotateY(' + (s * (-9 + sx * 8)) + 'deg) rotateX(' + (s * (3 - sy * 7)) + 'deg) scale(' + k + ')';
+    dusk.style.opacity = span(p, .525, .55);
+    var r = ease(span(p, .615, .68)); tell.style.visibility = r > .01 ? 'visible' : 'hidden'; tell.style.opacity = r; tell.style.translate = (1 - r) * -60 + 'px 0';
+    var n = p > .88 ? 3 : p > .79 ? 2 : p > .7 ? 1 : 0;
+    pops.forEach(function (x, i) { x.classList.toggle('in', i < n); x.style.translate = sx * (i + 1) * -22 + 'px ' + sy * (i + 1) * -16 + 'px'; });
+    says.forEach(function (x, i) { x.classList.toggle('on', i === n - 1); });
+  }
+
+  /* ---------- 2. The chat that forgets ---------- */
+  var forget = $('forget'), bubbles = all('#chat .fade'), notes = all('#notes li');
+  function lose() {
+    if (!near(forget, 0)) return; var p = through(forget);
+    bubbles.forEach(function (b, i) { var g = ease(span(p, .1 + i * .15, .24 + i * .15)); b.style.setProperty('--g', g); notes[i].classList.toggle('in', g > .55); });
+    forget.classList.toggle('kept', p > .36);
+    /* Phone: the chat moves up as messages vanish, and the paper rises under it. */
+    var s = innerWidth <= 900 ? ease(span(p, .1, .68)) : 0, up = bubbles[3].nextElementSibling.offsetTop - bubbles[0].offsetTop;
+    $('chat').style.translate = '0 ' + -up * s + 'px'; $('notes').style.translate = innerWidth <= 900 ? '0 ' + (1 - s) * 400 + 'px' : '';
+  }
+
+  /* ---------- 5. Tickets: each one pops its picture, the ones below shrink a little ---------- */
+  var tickets = all('.ticket');
+  function pile() {
+    tickets.forEach(function (t, i) {
+      var r = t.getBoundingClientRect(); if (r.top < innerHeight * .62) t.classList.add('in');
+      var n = tickets[i + 1]; if (n) t.style.setProperty('--q', ease(1 - span(n.getBoundingClientRect().top - r.top, 0, innerHeight * .8)));
+    });
+  }
+
+  /* ---------- 6. The 22 lights ---------- */
+  var B = ['d-done', 'l-done', 'Finished'], T = ['d-wait', 'l-wait', 'Being tested'], N = ['d-on', 'l-on', 'Not ready'];
+  var PARTS = [
+    ['Open a project', 'You choose a folder. The board opens it and remembers it.', B],
+    ['Read the notes', 'The board reads the notes of your project. It cannot read every kind yet.', N],
+    ['Set up the notes', 'In a new project, the board offers to create the note files for you.', B],
+    ['Connect GitHub', 'GitHub is an online store for code. The board shows whether it is connected.', T],
+    ['The big list', 'All parts of your app in one list that you can fold open and closed.', T],
+    ['Search', 'Find parts of your app by a word or by their mark.', B],
+    ['One part in full', 'Everything about one part: the text, the numbers and the progress.', N],
+    ['Change a part', 'What you change on the board is saved in your project’s own text file.', B],
+    ['The people', 'See who uses your app, and which parts are for them.', B],
+    ['Add an idea', 'One sentence is enough. The idea stays with the part it belongs to.', B],
+    ['Make a ticket', 'An idea becomes a small job. Today the ticket opens with empty fields, and you fill them in.', N],
+    ['Plan the waves', 'The board puts jobs in groups, so that two jobs never change the same file at the same time.', B],
+    ['Start the builders', 'One AI writes the test first. Then another AI writes the code.', T],
+    ['Watch the work', 'Follow each job while it runs. You can stop it at any time.', T],
+    ['Collect the result', 'Work that passes its test is saved as one change. If it fails, the builder gets one more try.', T],
+    ['Send a proposal', 'The change goes to GitHub as a proposal. Your main version stays as it is.', T],
+    ['A second look', 'Another AI reads the work. It may look, but it may not change anything.', T],
+    ['The list of problems', 'Problems, suggestions and warnings stay with the part they are about.', B],
+    ['Park a problem', 'Set a problem aside for later, with a reason. It stays on the list.', B],
+    ['Sign off', 'You say that a part is finished. The board can still miss a problem that nobody wrote down.', N],
+    ['Ask a question', 'Ask the Genie, the helper in the app, about your project. It names the notes behind its answer.', T],
+    ['Get suggestions', 'The Genie can write a first version of a note. Nothing is saved until you accept it.', T]
+  ];
+  var SPOTS = {"d":[[13.55,48.08],[16.14,49.11],[19.04,49.51],[22.1,50.3],[25.35,50.66],[28.48,51.65],[32.14,52.15],[35.79,52.95],[39.58,54.0],[43.61,54.72],[47.68,55.97],[52.26,55.97],[56.32,55.22],[60.44,54.3],[64.4,53.04],[68.14,52.2],[71.48,51.5],[74.9,50.74],[77.77,50.45],[81.04,49.39],[83.89,48.69],[86.65,48.07]],"p":[[28.42,47.46],[29.82,48.3],[31.54,48.91],[33.36,49.7],[35.34,50.35],[37.07,51.27],[39.38,52.03],[41.55,52.94],[43.78,53.99],[46.2,54.94],[48.54,56.14],[51.39,56.14],[53.72,55.14],[56.24,54.1],[58.68,52.98],[60.98,52.05],[62.87,51.21],[64.96,50.38],[66.48,49.76],[68.56,48.86],[70.2,48.13],[71.82,47.45]]};
+  var parts = $('parts'), sky = $('sky'), f2 = new Film('v2', 'lights', true), lit = -1;
+  var dots = PARTS.map(function (x, i) {
+    var b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.setAttribute('aria-label', x[0] + ', ' + x[2][2]); b.appendChild(document.createElement('i'));
+    b.addEventListener('click', function () { light(i); }); b.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') light(i); }); sky.appendChild(b); return b;
+  });
+  function badge(el, kind, dark) { el.innerHTML = '<svg aria-hidden="true"><use href="#' + kind[dark ? 0 : 1] + '"/></svg>' + kind[2]; }
+  function light(i) {
+    i = (i + 22) % 22; if (i === lit) return; lit = i;
+    dots.forEach(function (d, k) { d.setAttribute('aria-pressed', k === i); });
+    $('part-t').textContent = PARTS[i][0]; $('part-p').textContent = PARTS[i][1]; badge($('part-s'), PARTS[i][2]);
+    $('p-range').value = i + 1; $('p-range').setAttribute('aria-valuetext', (i + 1) + ' of 22: ' + PARTS[i][0] + ', ' + PARTS[i][2][2]);
+  }
+  $('p-prev').addEventListener('click', function () { light(lit - 1); });
+  $('p-next').addEventListener('click', function () { light(lit + 1); });
+  $('p-range').addEventListener('input', function () { light(this.value - 1); });
+  function place() {
+    var pin = parts.firstElementChild, W = pin.clientWidth, H = pin.clientHeight, t = portrait.matches, r = t ? 9 / 16 : 16 / 9, w = Math.max(W, H * r);
+    sky.style.width = w + 'px'; sky.style.height = w / r + 'px';
+    (t ? SPOTS.p : SPOTS.d).forEach(function (s, i) { dots[i].style.left = s[0] + '%'; dots[i].style.top = s[1] + '%'; });
+  }
+  light(0);
+  function form() {
+    if (!near(parts, 0)) return; var p = through(parts);
+    f2.want = span(p, 0, .5) * (f2.end || 5); f2.tick(.2); parts.classList.toggle('formed', p > .5);
+  }
+
+  /* ---------- 3. The carousel and the pop-up ---------- */
+  var SHOTS = [
+    ['flow-picked', 1800, 873, 'Every part has a mark', 'Pick a part and read what it should do, in plain words.', 'The list of parts with Reserve a loaf picked. Its details are on the right.'],
+    ['tour', 2560, 1520, 'Your whole app at a glance', 'The menu, the list of all parts, and their marks. The GitHub connection in this picture is a test stand-in.', 'The main screen with the menu, the list of ten parts, and the status marks.'],
+    ['idea', 960, 552, 'One sentence is enough', 'Write down an idea the moment you have it. It stays with the part it belongs to.', 'The window Add idea with the text: Show a small picture of each bread.', 1],
+    ['waves', 1328, 840, 'Jobs in the right order', 'Jobs that would change the same file wait for each other, and the board tells you why.', 'Two waves with two tickets each.', 1],
+    ['personas', 1800, 687, 'Who is each part for?', 'See the people your app is made for, and the parts each of them uses.', 'The people screen: Neighbour and Baker, with the parts for the neighbour.'],
+    ['genie-answer', 1304, 676, 'Ask about your own project', 'The Genie answers and names its sources. Still being tested: a test program wrote this answer, not an AI.', 'An example answer with a list of the notes it used.', 1],
+    ['signoff-blocked', 680, 1080, 'No yes while a problem is open', 'One problem is still open, so the board refuses. First you fix it or park it.', 'A part with the red line: 1 open problem. Sign-off waits until it is parked or fixed.', 1],
+    ['signed-off', 1800, 893, 'Built, because you said so', 'After your yes, the mark of this part turns green.', 'The part Reserve a loaf with a green mark and the word Built.']
+  ];
+  var reel = $('reel'), box = $('box'), cur = -1;
+  SHOTS.forEach(function (s, i) {
+    var li = document.createElement('li'), b = document.createElement('button'), im = document.createElement('img');
+    b.type = 'button'; b.className = 'shot' + (s[6] ? ' pad' : ''); b.tabIndex = -1; b.setAttribute('aria-label', 'See large: ' + s[3]);
+    im.src = 'img/' + s[0] + '.webp'; im.width = s[1]; im.height = s[2]; im.alt = s[5]; im.draggable = false; im.loading = 'lazy';
+    b.appendChild(im); li.appendChild(b); reel.appendChild(li);
+    b.addEventListener('click', function () { if (moved) return; if (i !== cur) go(i); else open(i); });
+  });
+  var slides = all('li', reel);
+  function go(i, now) { i = clamp(i, 0, SHOTS.length - 1); reel.scrollTo({ left: slides[i].offsetLeft - slides[0].offsetLeft, behavior: now || still ? 'instant' : 'smooth' }); }
+  function turn3d() {
+    var mid = reel.scrollLeft + reel.clientWidth / 2, best = 0, bd = 1e9;
+    slides.forEach(function (li, i) {
+      var d = (li.offsetLeft - reel.offsetLeft + li.offsetWidth / 2 - mid) / li.offsetWidth, a = Math.min(1.4, Math.abs(d)), c = li.firstChild;
+      c.style.setProperty('--d', clamp(d, -1.4, 1.4).toFixed(3)); c.style.setProperty('--a', a.toFixed(3)); li.style.setProperty('--z', 10 - Math.round(a * 4));
+      if (a < bd) { bd = a; best = i; }
+    });
+    if (best !== cur) { cur = best; $('shot-t').textContent = SHOTS[cur][3]; $('shot-p').textContent = SHOTS[cur][4]; slides.forEach(function (li, i) { li.firstChild.tabIndex = i === cur ? 0 : -1; }); $('prev').disabled = cur === 0; $('next').disabled = cur === SHOTS.length - 1; }
+  }
+  reel.addEventListener('scroll', function () { requestAnimationFrame(turn3d); }, { passive: true });
+  $('prev').addEventListener('click', function () { go(cur - 1); }); $('next').addEventListener('click', function () { go(cur + 1); });
+  reel.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); go(cur + (e.key === 'ArrowRight' ? 1 : -1)); } });
+  var grab = null, moved = false;
+  reel.addEventListener('pointerdown', function (e) { moved = false; if (e.pointerType === 'mouse' && e.button === 0) grab = { x: e.clientX, s: reel.scrollLeft }; });
+  addEventListener('pointermove', function (e) { if (!grab) return; var d = e.clientX - grab.x; if (Math.abs(d) > 6) { moved = true; reel.classList.add('drag'); } if (moved) reel.scrollLeft = grab.s - d; });
+  addEventListener('pointerup', function (e) { if (!grab) return; var d = e.clientX - grab.x, w = slides[0].offsetWidth; grab = null; if (!moved) return; var to = Math.round((reel.scrollLeft - Math.sign(d) * w * .22) / w); go(to); setTimeout(function () { reel.classList.remove('drag'); moved = false; }, 450); });
+  var shown = 0;
+  function fill(i) { shown = (i + SHOTS.length) % SHOTS.length; var s = SHOTS[shown], im = $('box-i'); im.src = 'img/' + s[0] + '.webp'; im.width = s[1]; im.height = s[2]; im.alt = s[5]; $('box-t').textContent = s[3]; $('box-p').textContent = s[4]; }
+  function open(i) { fill(i); box.showModal(); $('box-next').focus(); }
+  $('box-prev').addEventListener('click', function () { fill(shown - 1); }); $('box-next').addEventListener('click', function () { fill(shown + 1); });
+  $('box-close').addEventListener('click', function () { box.close(); });
+  box.addEventListener('click', function (e) { if (e.target === box) box.close(); });
+  box.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft') fill(shown - 1); if (e.key === 'ArrowRight') fill(shown + 1); });
+  box.addEventListener('close', function () { go(shown, true); turn3d(); slides[shown].firstChild.focus({ preventScroll: true }); });
+
+  /* ---------- 7. Panels ---------- */
+  var panels = all('.panel');
+  function unfold(p) { panels.forEach(function (x) { x.setAttribute('aria-expanded', x === p); }); }
+  panels.forEach(function (p) { p.addEventListener('click', function () { unfold(p); }); p.addEventListener('focus', function () { unfold(p); }); p.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') unfold(p); }); });
+
+  /* ---------- 8. 22 cells and the numbers ---------- */
+  var order = PARTS.map(function (x) { return x[2]; }).sort(function (a, b) { return [B, T, N].indexOf(a) - [B, T, N].indexOf(b); });
+  $('cells').innerHTML = order.map(function (k, i) { return '<i class="' + (k === B ? 'b' : k === T ? 't' : 'n') + '" style="--i:' + i + '"></i>'; }).join('');
+  var counted = false;
+  function count() {
+    var c = $('count'); if (counted || still || c.getBoundingClientRect().top > innerHeight * .8) return; counted = true; c.classList.add('run');
+    var t0 = performance.now(); (function step(t) { var k = clamp((t - t0) / 1100, 0, 1); all('.num').forEach(function (n) { n.textContent = Math.round(n.dataset.n * ease(k)); }); if (k < 1) requestAnimationFrame(step); })(t0);
+  }
+
+  /* ---------- 9. Hold to say yes ---------- */
+  var f3 = new Film('v3', 'sunrise', false), hold = $('hold'), press = false, level = 0, done = false, last = 0;
+  function agreed() {
+    done = true; press = false; level = 1; $('yes').classList.add('up'); $('yes-t').innerHTML = '<span>You said yes.</span> <span>Now it counts.</span>';
+    $('hold-l').textContent = 'Again'; $('hint').textContent = 'In Build Board, only your yes turns a part green.';
+  }
+  function again() { done = false; level = 0; $('yes').classList.remove('up'); $('yes-t').innerHTML = '<span>Nothing is built</span> <span>until you say so.</span>'; $('hold-l').innerHTML = 'Hold to<br>say yes'; $('hint').textContent = 'Keep the button pressed and watch the sky.'; }
+  var auto = false;
+  hold.addEventListener('pointerdown', function (e) { if (e.button) return; if (done) { again(); } press = true; auto = false; });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { hold.addEventListener(n, function () { if (press && !auto) { press = false; if (!done && level < 1) $('hint').textContent = 'Almost. Keep it pressed a little longer.'; } }); });
+  hold.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  /* Keyboard and screen readers: one press is enough, the sun rises by itself. */
+  hold.addEventListener('click', function (e) { if (e.detail !== 0) return; if (done) { again(); return; } auto = press = true; if (still) agreed(); });
+  function dawn(now) {
+    var dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (!done) { level = clamp(level + (press ? dt / 2.4 : -dt / .9), 0, 1); if (level === 1) agreed(); }
+    if (!near($('yes'), 0)) return;
+    hold.style.setProperty('--h', level.toFixed(3)); $('fill').setAttribute('stroke-dasharray', level * 100 + ' 100');
+    f3.want = level * (f3.end || 2.9); f3.tick(.3);
+  }
+
+  /* ---------- Everything that follows the page ---------- */
+  var links = all('.dock a'), bgs = all('[data-bg]'), wides = all('.wide'), ring = $('ring');
+  function page() {
+    ring.setAttribute('stroke-dasharray', clamp(scrollY / Math.max(1, root.scrollHeight - innerHeight), 0, 1) * 100 + ' 100');
+    var on = null, mid = innerHeight * .5;
+    links.forEach(function (a) { var r = $(a.hash.slice(1)).getBoundingClientRect(); if (r.top <= mid && r.bottom > mid) on = a; });
+    links.forEach(function (a) { if (a === on && !a.classList.contains('go')) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+    var bg = null; bgs.forEach(function (s) { if (s.getBoundingClientRect().top <= mid) bg = s.dataset.bg; }); if (bg && document.body.dataset.now !== bg) { document.body.dataset.now = bg; document.body.style.backgroundColor = bg; }
+    /* Headlines open up from narrow to wide letters while they come in. */
+    if (!still) wides.forEach(function (h) { var r = h.getBoundingClientRect(); if (r.top < innerHeight * 1.2 && r.bottom > -50) h.style.fontStretch = mix(75, 118, ease(1 - span(r.top, innerHeight * .34, innerHeight * .98))).toFixed(1) + '%'; });
+    if (near(parts, innerHeight * 2.5)) f2.load(); if (near($('yes'), innerHeight * 2.5)) f3.load();
+    count();
+  }
+  var seen = -1;
+  function frame(now) {
+    if (scrollY !== seen) { seen = scrollY; page(); lose(); pile(); }
+    fly(now); form(); dawn(now); requestAnimationFrame(frame);
+  }
+  function fit() { place(); turn3d(); seen = -1; }
+  addEventListener('resize', fit);
+  if (still) {
+    /* Reduced motion: films stay pictures, all scenes lie open. */
+    tickets.forEach(function (t) { t.classList.add('in'); }); parts.classList.add('formed'); $('quiet').hidden = true;
+    addEventListener('scroll', page, { passive: true }); page();
+    f3.load(); f3.onready = function () {}; (function slow() { hold.style.setProperty('--h', level); $('fill').setAttribute('stroke-dasharray', level * 100 + ' 100'); f3.want = f3.now = level * (f3.end || 2.9); f3.tick(1); if (press && !done) { level = clamp(level + .02, 0, 1); if (level === 1) agreed(); } else if (!done) level = 0; setTimeout(slow, 50); })();
+  } else { f1.load(); requestAnimationFrame(frame); }
+  fit(); go(1, true); turn3d();
+  $('quiet').addEventListener('click', function () { paused = !paused; this.setAttribute('aria-pressed', paused); this.textContent = paused ? 'Play motion' : 'Pause motion'; root.classList.toggle('paused', paused); if (paused) endIntro(); });
+  $('ask').addEventListener('click', function () { $('said').textContent = 'This page is a preview, so nothing was sent. Later, this button will open the contact form.'; });
+
+})();
+
+/* The simulation, in its own box so its names stay apart. */
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+  /* ---------- The simulation ---------- */
+  var STOPS = ['Idea', 'Ticket', 'Wave', 'Test', 'Code', 'Proposal', 'Review', 'Sign-off'], YOURS = { 1: 'your yes', 5: 'your yes', 7: 'your yes' };
+  var IDEAS = {
+    'Let members skip a week': { done: ['A member can skip next week with one tap', 'The skipped week is not charged', 'The baker sees one loaf fewer'], problem: 'You can still skip after the baker has started.', other: 'Show the next delivery' },
+    'Show which loaves are sold out': { done: ['A sold-out loaf shows “Sold out”', 'Nobody can order it', 'It comes back when there is new bread'], problem: 'Two people can order the last loaf at the same moment.', other: 'Sort loaves by name' },
+    'Remind people on Friday evening': { done: ['Members get one message on Friday at 18:00', 'People who skip a week get no message', 'Members can turn it off'], problem: 'Members in another country get the message at the wrong hour.', other: 'Welcome message' }
+  };
+  var OWN = { done: ['It does what your sentence says', 'It still works after you close and open the app', 'A mistake gets a clear message'], problem: 'An empty field is accepted without a message.', other: 'Show the next delivery' };
+
+  var rail = $('rail');
+  rail.innerHTML = '<span class="track" aria-hidden="true"><i></i></span><span class="chip" id="chip" aria-hidden="true">Idea</span>' + STOPS.map(function (s, i) {
+    return '<div class="stop" role="listitem"><span class="lamp" aria-hidden="true"><svg><use href="#l-off"/></svg></span><span>' + s + '</span><small>' + (YOURS[i] || '') + '</small></div>';
+  }).join('');
+  var lamps = rail.querySelectorAll('.stop');
+  function lamp(i, st) { lamps[i].querySelector('use').setAttribute('href', '#l-' + st); $('chip').style.left = (6.25 + i * 12.5) + '%'; rail.style.setProperty('--p', i / 7); }
+
+  var ac = null, loud = false;
+  function beep(f, d) {
+    if (!loud || !ac) return;
+    var o = ac.createOscillator(), g = ac.createGain(); d = d || .16;
+    o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(.13, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d);
+    o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
+  }
+  $('sound').addEventListener('click', function () {
+    loud = !loud; if (loud) { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); beep(660); } catch (e) { loud = false; } }
+    this.setAttribute('aria-checked', loud);
+  });
+
+  var yes = 0, turn = 0, next = null;
+  function say(big, sub, list) {
+    $('big').textContent = big; $('sub').textContent = sub; var ul = $('list'); ul.textContent = '';
+    (list || []).forEach(function (x) { var li = document.createElement('li'); li.className = x[1] || ''; li.appendChild(document.createElement('i')); li.appendChild(document.createTextNode(x[0])); ul.appendChild(li); });
+  }
+  function print(a, b) {
+    var li = document.createElement('li'), s = document.createElement('b'), t = document.createElement('span');
+    s.textContent = a; t.textContent = b; li.className = 'new'; li.appendChild(s); li.appendChild(t); $('log').appendChild(li); beep(1200, .05);
+  }
+  function decided() { yes++; $('tot').textContent = 'Your decisions so far: ' + yes; }
+  function wait(ms) { var me = turn; return new Promise(function (ok) { setTimeout(function () { if (me === turn) ok(); }, calm.matches ? Math.min(ms, 500) : ms); }); }
+  function button(label, fn) { var p = $('push'); p.textContent = label; p.setAttribute('aria-disabled', fn ? 'false' : 'true'); next = fn || null; }
+  function side(text, keys) {
+    $('nowtext').textContent = text; var s = $('side'); s.textContent = '';
+    (keys || []).forEach(function (k) { var b = document.createElement('button'); b.type = 'button'; b.className = 'key'; b.textContent = k[0]; b.addEventListener('click', k[1]); s.appendChild(b); });
+  }
+  function reel(n, on) { $('reel' + n).classList.toggle('on', on); }
+  $('push').addEventListener('click', function () { if (next) { var f = next; beep(320, .12); f(); } });
+  $('keys').addEventListener('click', function (e) { if (e.target.matches('.key')) { $('idea').value = e.target.textContent; beep(520, .06); } });
+  $('idea').addEventListener('keydown', function (e) { if (e.key === 'Enter' && next) { e.preventDefault(); next(); $('push').focus({ preventScroll: true }); } });
+
+  function reset() {
+    turn++; yes = 0; $('machine').classList.remove('run'); reel(1, false); reel(2, false);
+    for (var i = STOPS.length - 1; i >= 0; i--) lamp(i, 'off');
+    $('chip').textContent = 'Idea'; $('tot').textContent = 'Your decisions so far: 0';
+    var log = $('log'); while (log.children.length > 1) log.removeChild(log.lastChild);
+    say('Ready for an idea', 'Our example is Bread Club, an invented app for ordering bread every week. Pick an idea below, or write your own.');
+    button('Run this idea', start);
+  }
+  var again = ['Start over', function () { reset(); $('push').focus({ preventScroll: true }); }];
+
+  function start() {
+    var idea = $('idea').value.trim().replace(/\s+/g, ' ');
+    if (!idea) { say('No idea yet', 'Write one sentence, or pick one of the examples.'); $('idea').focus(); return; }
+    var x = IDEAS[idea] || OWN, own = !IDEAS[idea];
+    turn++; $('machine').classList.add('run'); button('Working', null); side('First your idea is saved, so it cannot get lost.', [again]);
+    lamp(0, 'on'); say('Saving your idea', '“' + idea + '”');
+    wait(1300).then(function () {
+      lamp(0, 'done'); print('Idea', idea); lamp(1, 'on'); $('chip').textContent = 'Ticket';
+      say('Writing the ticket', 'A ticket is one small job, with a list that says when the job is done.'); return wait(1900);
+    }).then(function () {
+      lamp(1, 'wait'); print('Ticket', 'Written. It waits for your yes.');
+      say('Is this what you want?', 'The job is done when:', x.done.map(function (d) { return [d]; }));
+      side(own ? 'For your own idea we filled in three general points. In the real app you write them yourself. Nothing is built before your yes.' : 'Read the three points. Nothing is built before your yes.', [again]);
+      button('Approve the ticket', function () { wave(x); }); beep(880, .2);
+    });
+  }
+  function wave(x) {
+    decided(); lamp(1, 'done'); print('Ticket', 'Approved by you.'); lamp(2, 'on'); button('Working', null);
+    side('A wave is a group of jobs that can run at the same time.', [again]);
+    say('Choosing the order', 'Two jobs that change the same file must wait for each other.', [['Wave 1: your ticket, and “Opening hours”', 'ok'], ['Wave 2: “' + x.other + '”, because it changes the same file']]);
+    wait(3600).then(function () {
+      lamp(2, 'done'); print('Wave', 'Your ticket goes first, in wave 1.'); lamp(3, 'on'); reel(1, true);
+      say('First the test', 'Builder one turns your three points into a test. It does not write the app itself.');
+      side('In the real app, the builders are two different AI tools: Claude and Codex.', [again]); return wait(2800);
+    }).then(function () {
+      reel(1, false); lamp(3, 'done'); print('Test', 'Builder one wrote a test for your three points.'); lamp(4, 'on'); reel(2, true);
+      say('Now the code', 'Builder two works in a separate copy, so your own version stays safe.'); return wait(2800);
+    }).then(function () {
+      beep(200, .3); print('Try 1', '2 of the 3 points work.');
+      say('2 of 3 points work', 'That is not enough. The builder gets one more try. After that, the board calls you.', [[x.done[0], 'ok'], [x.done[1], 'ok'], [x.done[2] + ' (not yet)', 'no']]); return wait(3200);
+    }).then(function () {
+      reel(2, false); lamp(4, 'done'); print('Try 2', 'All 3 points work. The result is saved.'); lamp(5, 'wait'); beep(880, .2);
+      say('3 of 3 points work', 'The work is ready to show.', x.done.map(function (d) { return [d, 'ok']; }));
+      side('A proposal shows you the change. Your own version stays as it is.', [again]); button('Open the proposal', function () { review(x); });
+    });
+  }
+  function review(x) {
+    decided(); lamp(5, 'done'); print('Proposal', 'Opened by you.'); lamp(6, 'on'); button('Working', null);
+    say('A fresh look', 'Another AI reads the work. It may look, but it may not change anything.'); side('The test passed. Was that enough?', [again]);
+    wait(2900).then(function () {
+      beep(200, .35); lamp(6, 'done'); print('Problem', x.problem); lamp(7, 'wait');
+      say('1 problem found', 'The test passed, but the reviewer still found this:', [[x.problem, 'no']]);
+      side('Try to sign off anyway. Or fix the problem, or park it: keep it on the list, with a reason, for later.', [['Fix it', function () { fix(x); }], ['Park it', function () { park(x); }], again]);
+      button('Sign off', refuse);
+    });
+  }
+  function refuse() {
+    beep(140, .4); var m = $('machine'); m.classList.remove('shake'); void m.offsetWidth; m.classList.add('shake');
+    $('big').textContent = 'Not yet'; $('sub').textContent = 'One problem is still open. First fix it or park it, then you can sign off.';
+    if ($('log').lastChild.firstChild.textContent !== 'Refused') print('Refused', 'No sign-off while a problem is open.');
+    var f = $('side').querySelector('.key'); if (f) f.focus({ preventScroll: true });
+  }
+  function fix(x) {
+    button('Working', null); side('A fix goes the same way: first the test, then the code.', [again]); $('push').focus({ preventScroll: true });
+    reel(1, true); reel(2, true); say('Fixing the problem', x.problem);
+    wait(2400).then(function () { reel(1, false); reel(2, false); print('Fixed', 'The problem is solved.'); ready('No open problems', 'The test passes, and nothing is open.'); });
+  }
+  function park(x) { print('Parked', x.problem + ' Reason: it is rare, look at it next month.'); ready('Parked, not hidden', 'The problem stays on the list, with your reason. Now you can sign off.'); $('push').focus({ preventScroll: true }); }
+  function ready(a, b) { beep(880, .2); say(a, b); side('Only you can take this last step.', [again]); button('Sign off', finish); }
+  function finish() {
+    decided(); lamp(7, 'done'); [523, 659, 784, 1047].forEach(function (f, i) { setTimeout(function () { beep(f, .3); }, i * 110); });
+    print('Built', 'Signed off by you.');
+    say('Built, because you said so', 'One idea, two builders, one reviewer and ' + yes + ' decisions by you.');
+    side('You can read every step on the paper below.', [['Ask for a demo', function () { $('demo').scrollIntoView({ block: 'center' }); $('ask').focus({ preventScroll: true }); }]]);
+    button('Run another idea', function () { reset(); $('idea').focus({ preventScroll: true }); $('idea').select(); });
+  }
+  reset();
+})();
